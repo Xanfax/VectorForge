@@ -1209,27 +1209,27 @@ namespace VFX {
     #pragma endregion
 
     //=====================================================================
-    // REGISTER VECTORS
-    //
-    // Each wraps one 128/256-bit register in a struct rather than aliasing the
-    // intrinsic type directly. A bare __m128/256 cannot portably carry
-    // operators: MSVC declares it as a union, so overloads are legal,
-    // while GCC and Clang declare it as a builtin vector type where
-    // "First + Second" already means something and an overload is
-    // ill-formed. Wrapping makes the operators legal everywhere and lets
-    // the deleted comparisons actually apply.
-    //
-    // Same bytes, same register. Reach through .Raw for any intrinsic
-    // this header does not wrap.
-    //
-    // The integer types are split by lane count to match the storage
-    // structs: AVXI4 <-> int4, AVXI8 <-> int8, and so on. A 256-bit
-    // integer register carries no lane width of its own, so the width has
-    // to live in the type: _mm256_add_epi32 and _mm256_add_epi16 read the
-    // same 32 bytes and give different answers. Putting it in the type is
-    // also what makes Store() unambiguous, since a return type cannot be
-    // overloaded on.
-    //=====================================================================
+        // REGISTER VECTORS
+        //
+        // Each wraps one 128/256-bit register in a struct rather than aliasing the
+        // intrinsic type directly. A bare __m128/256 cannot portably carry
+        // operators: MSVC declares it as a union, so overloads are legal,
+        // while GCC and Clang declare it as a builtin vector type where
+        // "First + Second" already means something and an overload is
+        // ill-formed. Wrapping makes the operators legal everywhere and lets
+        // the deleted comparisons actually apply.
+        //
+        // Same bytes, same register. Reach through .Raw for any intrinsic
+        // this header does not wrap.
+        //
+        // The integer types are split by lane count to match the storage
+        // structs: AVXI4 <-> int4, AVXI8 <-> int8, and so on. A 256-bit
+        // integer register carries no lane width of its own, so the width has
+        // to live in the type: _mm256_add_epi32 and _mm256_add_epi16 read the
+        // same 32 bytes and give different answers. Putting it in the type is
+        // also what makes Store() unambiguous, since a return type cannot be
+        // overloaded on.
+        //=====================================================================
     #pragma region Register_Vectors
     //AVXF3 type, 3 floats
     struct alignas(16) AVXF3 {
@@ -1528,104 +1528,118 @@ namespace VFX {
     // Storage vectors hold values in memory; register vectors hold them in
     // a 128 or 256-bit register and carry the SIMD instructions. Move between them
     // with LoadAVX and StoreAVX.
-    // 
+    //
     // Every storage type that fills a whole register carries aligned types,
     // so the aligned intrinsics are safe on all of these.
     //=====================================================================
     #pragma region Load_Store
     //Loads a float3
-    inline void LoadAVX(const float3& Source, AVXF3& Destination) {
-        Destination = { _mm_setr_ps(Source.x, Source.y, Source.z, 0.0f) };
+    inline AVXF3 LoadAVX(const float3& Source) {
+        return { _mm_setr_ps(Source.x, Source.y, Source.z, 0.0f) };
     }
     //Loads a float4
-    inline void LoadAVX(const float4& Source, AVXF4& Destination) {
-        Destination = { _mm_load_ps(&Source.x) };
+    inline AVXF4 LoadAVX(const float4& Source) {
+        return { _mm_load_ps(&Source.x) };
     }
     //Loads a float8
-    inline void LoadAVX(const float8& Source, AVXF8& Destination) {//Load a float8 into vector memory
-        Destination = { _mm256_load_ps(reinterpret_cast<const float*>(&Source.Data)) };
+    inline AVXF8 LoadAVX(const float8& Source) {
+        return { _mm256_load_ps(reinterpret_cast<const float*>(&Source.Data)) };
     }
     //Loads a double4
-    inline void LoadAVX(const double4& Source, AVXD4& Destination) {//Load a double4 into vector memory
-        Destination = { _mm256_load_pd(reinterpret_cast<const double*>(&Source)) };
+    inline AVXD4 LoadAVX(const double4& Source) {
+        return { _mm256_load_pd(reinterpret_cast<const double*>(&Source)) };
     }
     //Loads an int4
-    inline void LoadAVX(const int4& Source, AVXI4& Destination) {//Load an int4 into vector memory
-        Destination = { _mm256_load_si256(reinterpret_cast<const __m256i*>(&Source)) };
+    inline AVXI4 LoadAVX(const int4& Source) {
+        return { _mm256_load_si256(reinterpret_cast<const __m256i*>(&Source)) };
     }
     //Loads an int8
-    inline void LoadAVX(const int8& Source, AVXI8& Destination) {//Load an int8 into vector memory
-        Destination = { _mm256_load_si256(reinterpret_cast<const __m256i*>(&Source.Data)) };
+    inline AVXI8 LoadAVX(const int8& Source) {
+        return { _mm256_load_si256(reinterpret_cast<const __m256i*>(&Source.Data)) };
     }
     //Loads an int16
-    inline void LoadAVX(const int16& Source, AVXI16& Destination) {//Load an int16 into vector memory
-        Destination = { _mm256_load_si256(reinterpret_cast<const __m256i*>(&Source)) };
+    inline AVXI16 LoadAVX(const int16& Source) {
+        return { _mm256_load_si256(reinterpret_cast<const __m256i*>(&Source)) };
     }
     //Loads an int32
-    inline void LoadAVX(const int32& Source, AVXI32& Destination) {//Load an int32 into vector memory
-        Destination = { _mm256_load_si256(reinterpret_cast<const __m256i*>(&Source)) };
+    inline AVXI32 LoadAVX(const int32& Source) {
+        return { _mm256_load_si256(reinterpret_cast<const __m256i*>(&Source)) };
     }
 
     //Builds an AVXF8 from two float4's
-    inline void LoadAVX(const float4& A, const float4& B, AVXF8& Destination) {//Load two float4's into vector memory
+    inline AVXF8 LoadAVX(const float4& A, const float4& B) {
         alignas(32) float Data[8] = {
             A.x, A.y, A.z, A.w,
             B.x, B.y, B.z, B.w
         };
-        Destination = { _mm256_load_ps(Data) };
+        return { _mm256_load_ps(Data) };
     }
     //Builds an AVXF8 from four float2's
-    inline void LoadAVX(const float2& A, const float2& B, const float2& C, const float2& D, AVXF8& Destination) {//Load four float2's into vector memory
+    inline AVXF8 LoadAVX(const float2& A, const float2& B, const float2& C, const float2& D) {
         alignas(32) float Data[8] = {
             A.x, A.y, B.x, B.y,
             C.x, C.y, D.x, D.y
         };
-        Destination = { _mm256_load_ps(Data) };
+        return { _mm256_load_ps(Data) };
     }
     //Builds an AVXD4 from two double2's
-    inline void LoadAVX(const double2& A, const double2& B, AVXD4& Destination) {//Load two double2's into vector memory
+    inline AVXD4 LoadAVX(const double2& A, const double2& B) {
         alignas(32) double Data[4] = { A.x, A.y, B.x, B.y };
-        Destination = { _mm256_load_pd(Data) };
+        return { _mm256_load_pd(Data) };
     }
 
     //Store a float3
-    inline void StoreAVX(const AVXF3& Source, float3& Destination) {
+    inline float3 StoreAVX(const AVXF3& Source) {
         alignas(16) float Temp[4];
         _mm_store_ps(Temp, Source.Raw);
-        Destination = { Temp[0], Temp[1], Temp[2] };
+        return { Temp[0], Temp[1], Temp[2] };
     }
     //Store a float4
-    inline void StoreAVX(const AVXF4& Source, float4& Destination) {
-        _mm_store_ps(&Destination.x, Source.Raw);
+    inline float4 StoreAVX(const AVXF4& Source) {
+        float4 Result;
+        _mm_store_ps(&Result.x, Source.Raw);
+        return Result;
     }
     //Store a float8
-    inline void StoreAVX(const AVXF8& Source, float8& Destination) {//Store a float8
-        _mm256_store_ps(Destination.Data, Source.Raw);
+    inline float8 StoreAVX(const AVXF8& Source) {
+        float8 Result;
+        _mm256_store_ps(Result.Data, Source.Raw);
+        return Result;
     }
     //Store a double4
-    inline void StoreAVX(const AVXD4& Source, double4& Destination) {//Store a double4
-        _mm256_store_pd(&Destination.x, Source.Raw);
+    inline double4 StoreAVX(const AVXD4& Source) {
+        double4 Result;
+        _mm256_store_pd(&Result.x, Source.Raw);
+        return Result;
     }
     //Store an int4
-    inline void StoreAVX(const AVXI4& Source, int4& Destination) {//Store an int4
-        _mm256_store_si256(reinterpret_cast<__m256i*>(&Destination), Source.Raw);
+    inline int4 StoreAVX(const AVXI4& Source) {
+        int4 Result;
+        _mm256_store_si256(reinterpret_cast<__m256i*>(&Result), Source.Raw);
+        return Result;
     }
     //Store an int8
-    inline void StoreAVX(const AVXI8& Source, int8& Destination) {//Store an int8
-        _mm256_store_si256(reinterpret_cast<__m256i*>(&Destination.Data), Source.Raw);
+    inline int8 StoreAVX(const AVXI8& Source) {
+        int8 Result;
+        _mm256_store_si256(reinterpret_cast<__m256i*>(&Result.Data), Source.Raw);
+        return Result;
     }
     //Store an int16
-    inline void StoreAVX(const AVXI16& Source, int16& Destination) {//Store an int16
-        _mm256_store_si256(reinterpret_cast<__m256i*>(&Destination), Source.Raw);
+    inline int16 StoreAVX(const AVXI16& Source) {
+        int16 Result;
+        _mm256_store_si256(reinterpret_cast<__m256i*>(&Result), Source.Raw);
+        return Result;
     }
     //Store an int32
-    inline void StoreAVX(const AVXI32& Source, int32& Destination) {//Store an int32
-        _mm256_store_si256(reinterpret_cast<__m256i*>(&Destination), Source.Raw);
+    inline int32 StoreAVX(const AVXI32& Source) {
+        int32 Result;
+        _mm256_store_si256(reinterpret_cast<__m256i*>(&Result), Source.Raw);
+        return Result;
     }
 
     //Two AVXF4 -> one AVXF8
-    inline void Combine(const AVXF4& Lower, const AVXF4& Upper, AVXF8& Destination) {
-        Destination = { _mm256_insertf128_ps(_mm256_castps128_ps256(Lower.Raw), Upper.Raw, 1) };
+    inline AVXF8 Combine(const AVXF4& Lower, const AVXF4& Upper) {
+        return { _mm256_insertf128_ps(_mm256_castps128_ps256(Lower.Raw), Upper.Raw, 1) };
     }
     //One AVXF8 -> two AVXF4
     inline void Split(const AVXF8& Source, AVXF4& Lower, AVXF4& Upper) {
@@ -1661,15 +1675,15 @@ namespace VFX {
         return First.x * Second.x + First.y * Second.y + First.z * Second.z + First.w * Second.w;
     }
 
-    inline void CrossProduct(const float3& A, const float3& B, float3& Destination) {
-        Destination = {
+    inline float3 CrossProduct(const float3& A, const float3& B) {
+        return {
             A.y * B.z - A.z * B.y,
             A.z * B.x - A.x * B.z,
             A.x * B.y - A.y * B.x
         };
     }
-    inline void CrossProduct(const double3& A, const double3& B, double3& Destination) {
-        Destination = {
+    inline double3 CrossProduct(const double3& A, const double3& B) {
+        return {
             A.y * B.z - A.z * B.y,
             A.z * B.x - A.x * B.z,
             A.x * B.y - A.y * B.x
@@ -1690,12 +1704,12 @@ namespace VFX {
     inline double Length(const double3& Source) { return std::sqrt(LengthSquared(Source)); }
     inline double Length(const double4& Source) { return std::sqrt(LengthSquared(Source)); }
 
-    inline void Normalize(const float2& Source, float2& Destination) { Destination = Source / Length(Source); }
-    inline void Normalize(const float3& Source, float3& Destination) { Destination = Source / Length(Source); }
-    inline void Normalize(const float4& Source, float4& Destination) { Destination = Source / Length(Source); }
-    inline void Normalize(const double2& Source, double2& Destination) { Destination = Source / Length(Source); }
-    inline void Normalize(const double3& Source, double3& Destination) { Destination = Source / Length(Source); }
-    inline void Normalize(const double4& Source, double4& Destination) { Destination = Source / Length(Source); }
+    inline float2 Normalize(const float2& Source) { return Source / Length(Source); }
+    inline float3 Normalize(const float3& Source) { return Source / Length(Source); }
+    inline float4 Normalize(const float4& Source) { return Source / Length(Source); }
+    inline double2 Normalize(const double2& Source) { return Source / Length(Source); }
+    inline double3 Normalize(const double3& Source) { return Source / Length(Source); }
+    inline double4 Normalize(const double4& Source) { return Source / Length(Source); }
 
     inline float DistanceSquared(const float2& First, const float2& Second) { return LengthSquared(First - Second); }
     inline float DistanceSquared(const float3& First, const float3& Second) { return LengthSquared(First - Second); }
@@ -1711,36 +1725,36 @@ namespace VFX {
     inline double Distance(const double3& First, const double3& Second) { return Length(First - Second); }
     inline double Distance(const double4& First, const double4& Second) { return Length(First - Second); }
 
-    inline void Lerp(const float2& A, const float2& B, float2& Destination, const float Amount) {
-        Destination = A + (B - A) * Amount;
+    inline float2 Lerp(const float2& A, const float2& B, const float Amount) {
+        return A + ((B - A) * Amount);
     }
-    inline void Lerp(const float3& A, const float3& B, float3& Destination, const float Amount) {
-        Destination = A + (B - A) * Amount;
+    inline float3 Lerp(const float3& A, const float3& B, const float Amount) {
+        return A + ((B - A) * Amount);
     }
-    inline void Lerp(const float4& A, const float4& B, float4& Destination, const float Amount) {
-        Destination = A + (B - A) * Amount;
+    inline float4 Lerp(const float4& A, const float4& B, const float Amount) {
+        return A + ((B - A) * Amount);
     }
-    inline void Lerp(const double2& A, const double2& B, double2& Destination, const double Amount) {
-        Destination = A + (B - A) * Amount;
+    inline double2 Lerp(const double2& A, const double2& B, const double Amount) {
+        return A + ((B - A) * Amount);
     }
-    inline void Lerp(const double3& A, const double3& B, double3& Destination, const double Amount) {
-        Destination = A + (B - A) * Amount;
+    inline double3 Lerp(const double3& A, const double3& B, const double Amount) {
+        return A + ((B - A) * Amount);
     }
-    inline void Lerp(const double4& A, const double4& B, double4& Destination, const double Amount) {
-        Destination = A + (B - A) * Amount;
+    inline double4 Lerp(const double4& A, const double4& B, const double Amount) {
+        return A + ((B - A) * Amount);
     }
 
-    inline void Reflect(const float2& Incident, const float2& SurfaceNormal, float2& Destination) {
-        Destination = Incident - SurfaceNormal * (2.0f * DotProduct(Incident, SurfaceNormal));
+    inline float2 Reflect(const float2& Incident, const float2& SurfaceNormal) {
+        return Incident - (SurfaceNormal * (2.0f * DotProduct(Incident, SurfaceNormal)));
     }
-    inline void Reflect(const float3& Incident, const float3& SurfaceNormal, float3& Destination) {
-        Destination = Incident - SurfaceNormal * (2.0f * DotProduct(Incident, SurfaceNormal));
+    inline float3 Reflect(const float3& Incident, const float3& SurfaceNormal) {
+        return Incident - (SurfaceNormal * (2.0f * DotProduct(Incident, SurfaceNormal)));
     }
-    inline void Reflect(const double2& Incident, const double2& SurfaceNormal, double2& Destination) {
-        Destination = Incident - SurfaceNormal * (2.0 * DotProduct(Incident, SurfaceNormal));
+    inline double2 Reflect(const double2& Incident, const double2& SurfaceNormal) {
+        return Incident - (SurfaceNormal * (2.0 * DotProduct(Incident, SurfaceNormal)));
     }
-    inline void Reflect(const double3& Incident, const double3& SurfaceNormal, double3& Destination) {
-        Destination = Incident - SurfaceNormal * (2.0 * DotProduct(Incident, SurfaceNormal));
+    inline double3 Reflect(const double3& Incident, const double3& SurfaceNormal) {
+        return Incident - (SurfaceNormal * (2.0 * DotProduct(Incident, SurfaceNormal)));
     }
     #pragma endregion
 
@@ -1756,147 +1770,143 @@ namespace VFX {
     //=====================================================================
     #pragma region Register_Maths
     //Float-128, float3
-    inline void SquareRoot(const AVXF3& Source, AVXF3& Destination) { Destination = { _mm_sqrt_ps(Source.Raw) }; }
-    inline void Minimum(const AVXF3& A, const AVXF3& B, AVXF3& Destination) { Destination = { _mm_min_ps(A.Raw, B.Raw) }; }
-    inline void Maximum(const AVXF3& A, const AVXF3& B, AVXF3& Destination) { Destination = { _mm_max_ps(A.Raw, B.Raw) }; }
-    inline void AbsoluteValue(const AVXF3& Source, AVXF3& Destination) { Destination = { _mm_andnot_ps(_mm_set1_ps(-0.0f), Source.Raw) }; }
-    inline void Negate(const AVXF3& Source, AVXF3& Destination) { Destination = { _mm_xor_ps(Source.Raw, _mm_set1_ps(-0.0f)) }; }
-    inline void Floor(const AVXF3& Source, AVXF3& Destination) { Destination = { _mm_floor_ps(Source.Raw) }; }
-    inline void Ceiling(const AVXF3& Source, AVXF3& Destination) { Destination = { _mm_ceil_ps(Source.Raw) }; }
-    inline void RoundNearest(const AVXF3& Source, AVXF3& Destination) {
-        Destination = { _mm_round_ps(Source.Raw, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC) };
+    inline AVXF3 SquareRoot(const AVXF3& Source) { return { _mm_sqrt_ps(Source.Raw) }; }
+    inline AVXF3 Minimum(const AVXF3& A, const AVXF3& B) { return { _mm_min_ps(A.Raw, B.Raw) }; }
+    inline AVXF3 Maximum(const AVXF3& A, const AVXF3& B) { return { _mm_max_ps(A.Raw, B.Raw) }; }
+    inline AVXF3 AbsoluteValue(const AVXF3& Source) { return { _mm_andnot_ps(_mm_set1_ps(-0.0f), Source.Raw) }; }
+    inline AVXF3 Negate(const AVXF3& Source) { return { _mm_xor_ps(Source.Raw, _mm_set1_ps(-0.0f)) }; }
+    inline AVXF3 Floor(const AVXF3& Source) { return { _mm_floor_ps(Source.Raw) }; }
+    inline AVXF3 Ceiling(const AVXF3& Source) { return { _mm_ceil_ps(Source.Raw) }; }
+    inline AVXF3 RoundNearest(const AVXF3& Source) {
+        return { _mm_round_ps(Source.Raw, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC) };
     }
-    inline void Truncate(const AVXF3& Source, AVXF3& Destination) {
-        Destination = { _mm_round_ps(Source.Raw, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC) };
+    inline AVXF3 Truncate(const AVXF3& Source) {
+        return { _mm_round_ps(Source.Raw, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC) };
     }
-    inline void Clamp(const AVXF3& Source, const AVXF3& Min, const AVXF3& Max, AVXF3& Destination) {
-        AVXF3 Bounded;
-        Maximum(Source, Min, Bounded);
-        Minimum(Bounded, Max, Destination);
+    inline AVXF3 Clamp(const AVXF3& Source, const AVXF3& Min, const AVXF3& Max) {
+        const AVXF3 Bounded = Maximum(Source, Min);
+        return Minimum(Bounded, Max);
     }
-    inline void Lerp(const AVXF3& A, const AVXF3& B, AVXF3& Destination, const float Amount) { Destination = A + (B - A) * Amount; }
+    inline AVXF3 Lerp(const AVXF3& A, const AVXF3& B, const float Amount) { return A + ((B - A) * Amount); }
 
     //Float4
-    inline void SquareRoot(const AVXF4& Source, AVXF4& Destination) { Destination = { _mm_sqrt_ps(Source.Raw) }; }
-    inline void Minimum(const AVXF4& A, const AVXF4& B, AVXF4& Destination) { Destination = { _mm_min_ps(A.Raw, B.Raw) }; }
-    inline void Maximum(const AVXF4& A, const AVXF4& B, AVXF4& Destination) { Destination = { _mm_max_ps(A.Raw, B.Raw) }; }
-    inline void AbsoluteValue(const AVXF4& Source, AVXF4& Destination) { Destination = { _mm_andnot_ps(_mm_set1_ps(-0.0f), Source.Raw) }; }
-    inline void Negate(const AVXF4& Source, AVXF4& Destination) { Destination = { _mm_xor_ps(Source.Raw, _mm_set1_ps(-0.0f)) }; }
-    inline void Floor(const AVXF4& Source, AVXF4& Destination) { Destination = { _mm_floor_ps(Source.Raw) }; }
-    inline void Ceiling(const AVXF4& Source, AVXF4& Destination) { Destination = { _mm_ceil_ps(Source.Raw) }; }
-    inline void RoundNearest(const AVXF4& Source, AVXF4& Destination) {
-        Destination = { _mm_round_ps(Source.Raw, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC) };
+    inline AVXF4 SquareRoot(const AVXF4& Source) { return { _mm_sqrt_ps(Source.Raw) }; }
+    inline AVXF4 Minimum(const AVXF4& A, const AVXF4& B) { return { _mm_min_ps(A.Raw, B.Raw) }; }
+    inline AVXF4 Maximum(const AVXF4& A, const AVXF4& B) { return { _mm_max_ps(A.Raw, B.Raw) }; }
+    inline AVXF4 AbsoluteValue(const AVXF4& Source) { return { _mm_andnot_ps(_mm_set1_ps(-0.0f), Source.Raw) }; }
+    inline AVXF4 Negate(const AVXF4& Source) { return { _mm_xor_ps(Source.Raw, _mm_set1_ps(-0.0f)) }; }
+    inline AVXF4 Floor(const AVXF4& Source) { return { _mm_floor_ps(Source.Raw) }; }
+    inline AVXF4 Ceiling(const AVXF4& Source) { return { _mm_ceil_ps(Source.Raw) }; }
+    inline AVXF4 RoundNearest(const AVXF4& Source) {
+        return { _mm_round_ps(Source.Raw, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC) };
     }
-    inline void Truncate(const AVXF4& Source, AVXF4& Destination) {
-        Destination = { _mm_round_ps(Source.Raw, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC) };
+    inline AVXF4 Truncate(const AVXF4& Source) {
+        return { _mm_round_ps(Source.Raw, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC) };
     }
-    inline void Clamp(const AVXF4& Source, const AVXF4& Min, const AVXF4& Max, AVXF4& Destination) {
-        AVXF4 Bounded;
-        Maximum(Source, Min, Bounded);
-        Minimum(Bounded, Max, Destination);
+    inline AVXF4 Clamp(const AVXF4& Source, const AVXF4& Min, const AVXF4& Max) {
+        const AVXF4 Bounded = Maximum(Source, Min);
+        return Minimum(Bounded, Max);
     }
-    inline void Lerp(const AVXF4& A, const AVXF4& B, AVXF4& Destination, const float Amount) { Destination = A + (B - A) * Amount; }
+    inline AVXF4 Lerp(const AVXF4& A, const AVXF4& B, const float Amount) { return A + ((B - A) * Amount); }
 
     //Float-256
-    inline void SquareRoot(const AVXF8& Source, AVXF8& Destination) { Destination = { _mm256_sqrt_ps(Source.Raw) }; }
-    inline void Minimum(const AVXF8& A, const AVXF8& B, AVXF8& Destination) { Destination = { _mm256_min_ps(A.Raw, B.Raw) }; }
-    inline void Maximum(const AVXF8& A, const AVXF8& B, AVXF8& Destination) { Destination = { _mm256_max_ps(A.Raw, B.Raw) }; }
-    inline void AbsoluteValue(const AVXF8& Source, AVXF8& Destination) { Destination = { _mm256_andnot_ps(_mm256_set1_ps(-0.0f), Source.Raw) }; }
-    inline void Negate(const AVXF8& Source, AVXF8& Destination) { Destination = { _mm256_xor_ps(Source.Raw, _mm256_set1_ps(-0.0f)) }; }
-    inline void Floor(const AVXF8& Source, AVXF8& Destination) { Destination = { _mm256_floor_ps(Source.Raw) }; }
-    inline void Ceiling(const AVXF8& Source, AVXF8& Destination) { Destination = { _mm256_ceil_ps(Source.Raw) }; }
-    inline void RoundNearest(const AVXF8& Source, AVXF8& Destination) {
-        Destination = { _mm256_round_ps(Source.Raw, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC) };
+    inline AVXF8 SquareRoot(const AVXF8& Source) { return { _mm256_sqrt_ps(Source.Raw) }; }
+    inline AVXF8 Minimum(const AVXF8& A, const AVXF8& B) { return { _mm256_min_ps(A.Raw, B.Raw) }; }
+    inline AVXF8 Maximum(const AVXF8& A, const AVXF8& B) { return { _mm256_max_ps(A.Raw, B.Raw) }; }
+    inline AVXF8 AbsoluteValue(const AVXF8& Source) { return { _mm256_andnot_ps(_mm256_set1_ps(-0.0f), Source.Raw) }; }
+    inline AVXF8 Negate(const AVXF8& Source) { return { _mm256_xor_ps(Source.Raw, _mm256_set1_ps(-0.0f)) }; }
+    inline AVXF8 Floor(const AVXF8& Source) { return { _mm256_floor_ps(Source.Raw) }; }
+    inline AVXF8 Ceiling(const AVXF8& Source) { return { _mm256_ceil_ps(Source.Raw) }; }
+    inline AVXF8 RoundNearest(const AVXF8& Source) {
+        return { _mm256_round_ps(Source.Raw, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC) };
     }
-    inline void Truncate(const AVXF8& Source, AVXF8& Destination) {
-        Destination = { _mm256_round_ps(Source.Raw, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC) };
+    inline AVXF8 Truncate(const AVXF8& Source) {
+        return { _mm256_round_ps(Source.Raw, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC) };
     }
-    inline void Clamp(const AVXF8& Source, const AVXF8& Min, const AVXF8& Max, AVXF8& Destination) {
-        AVXF8 Bounded;
-        Maximum(Source, Min, Bounded);
-        Minimum(Bounded, Max, Destination);
+    inline AVXF8 Clamp(const AVXF8& Source, const AVXF8& Min, const AVXF8& Max) {
+        const AVXF8 Bounded = Maximum(Source, Min);
+        return Minimum(Bounded, Max);
     }
-    inline void Lerp(const AVXF8& A, const AVXF8& B, AVXF8& Destination, const float Amount) { Destination = A + (B - A) * Amount; }
+    inline AVXF8 Lerp(const AVXF8& A, const AVXF8& B, const float Amount) { return A + ((B - A) * Amount); }
 
     //Double
-    inline void SquareRoot(const AVXD4& Source, AVXD4& Destination) { Destination = { _mm256_sqrt_pd(Source.Raw) }; }
-    inline void Minimum(const AVXD4& A, const AVXD4& B, AVXD4& Destination) { Destination = { _mm256_min_pd(A.Raw, B.Raw) }; }
-    inline void Maximum(const AVXD4& A, const AVXD4& B, AVXD4& Destination) { Destination = { _mm256_max_pd(A.Raw, B.Raw) }; }
-    inline void AbsoluteValue(const AVXD4& Source, AVXD4& Destination) { Destination = { _mm256_andnot_pd(_mm256_set1_pd(-0.0), Source.Raw) }; }
-    inline void Negate(const AVXD4& Source, AVXD4& Destination) { Destination = { _mm256_xor_pd(Source.Raw, _mm256_set1_pd(-0.0)) }; }
-    inline void Floor(const AVXD4& Source, AVXD4& Destination) { Destination = { _mm256_floor_pd(Source.Raw) }; }
-    inline void Ceiling(const AVXD4& Source, AVXD4& Destination) { Destination = { _mm256_ceil_pd(Source.Raw) }; }
-    inline void RoundNearest(const AVXD4& Source, AVXD4& Destination) {
-        Destination = { _mm256_round_pd(Source.Raw, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC) };
+    inline AVXD4 SquareRoot(const AVXD4& Source) { return { _mm256_sqrt_pd(Source.Raw) }; }
+    inline AVXD4 Minimum(const AVXD4& A, const AVXD4& B) { return { _mm256_min_pd(A.Raw, B.Raw) }; }
+    inline AVXD4 Maximum(const AVXD4& A, const AVXD4& B) { return { _mm256_max_pd(A.Raw, B.Raw) }; }
+    inline AVXD4 AbsoluteValue(const AVXD4& Source) { return { _mm256_andnot_pd(_mm256_set1_pd(-0.0), Source.Raw) }; }
+    inline AVXD4 Negate(const AVXD4& Source) { return { _mm256_xor_pd(Source.Raw, _mm256_set1_pd(-0.0)) }; }
+    inline AVXD4 Floor(const AVXD4& Source) { return { _mm256_floor_pd(Source.Raw) }; }
+    inline AVXD4 Ceiling(const AVXD4& Source) { return { _mm256_ceil_pd(Source.Raw) }; }
+    inline AVXD4 RoundNearest(const AVXD4& Source) {
+        return { _mm256_round_pd(Source.Raw, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC) };
     }
-    inline void Truncate(const AVXD4& Source, AVXD4& Destination) {
-        Destination = { _mm256_round_pd(Source.Raw, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC) };
+    inline AVXD4 Truncate(const AVXD4& Source) {
+        return { _mm256_round_pd(Source.Raw, _MM_FROUND_TO_ZERO | _MM_FROUND_NO_EXC) };
     }
-    inline void Clamp(const AVXD4& Source, const AVXD4& Min, const AVXD4& Max, AVXD4& Destination) {
-        AVXD4 Bounded;
-        Maximum(Source, Min, Bounded);
-        Minimum(Bounded, Max, Destination);
+    inline AVXD4 Clamp(const AVXD4& Source, const AVXD4& Min, const AVXD4& Max) {
+        const AVXD4 Bounded = Maximum(Source, Min);
+        return Minimum(Bounded, Max);
     }
-    inline void Lerp(const AVXD4& A, const AVXD4& B, AVXD4& Destination, const double Amount) { Destination = A + (B - A) * Amount; }
+    inline AVXD4 Lerp(const AVXD4& A, const AVXD4& B, const double Amount) { return A + ((B - A) * Amount); }
 
     //~~~~~~~ 4x64bit
     //64bit min / max / abs need AVX-512F + VL
-    inline void Minimum(const AVXI4&, const AVXI4&, AVXI4&) = delete;
-    inline void UnsignedMinimum(const AVXI4&, const AVXI4&, AVXI4&) = delete;
-    inline void Maximum(const AVXI4&, const AVXI4&, AVXI4&) = delete;
-    inline void UnsignedMaximum(const AVXI4&, const AVXI4&, AVXI4&) = delete;
-    inline void AbsoluteValue(const AVXI4&, AVXI4&) = delete;
+    inline AVXI4 Minimum(const AVXI4&, const AVXI4&) = delete;
+    inline AVXI4 UnsignedMinimum(const AVXI4&, const AVXI4&) = delete;
+    inline AVXI4 Maximum(const AVXI4&, const AVXI4&) = delete;
+    inline AVXI4 UnsignedMaximum(const AVXI4&, const AVXI4&) = delete;
+    inline AVXI4 AbsoluteValue(const AVXI4&) = delete;
     //~~~~~~~ 8x32bit
-    inline void Minimum(const AVXI8& A, const AVXI8& B, AVXI8& Destination) { Destination = { _mm256_min_epi32(A.Raw, B.Raw) }; }
-    inline void UnsignedMinimum(const AVXI8& A, const AVXI8& B, AVXI8& Destination) { Destination = { _mm256_min_epu32(A.Raw, B.Raw) }; }
-    inline void Maximum(const AVXI8& A, const AVXI8& B, AVXI8& Destination) { Destination = { _mm256_max_epi32(A.Raw, B.Raw) }; }
-    inline void UnsignedMaximum(const AVXI8& A, const AVXI8& B, AVXI8& Destination) { Destination = { _mm256_max_epu32(A.Raw, B.Raw) }; }
-    inline void AbsoluteValue(const AVXI8& Source, AVXI8& Destination) { Destination = { _mm256_abs_epi32(Source.Raw) }; }
+    inline AVXI8 Minimum(const AVXI8& A, const AVXI8& B) { return { _mm256_min_epi32(A.Raw, B.Raw) }; }
+    inline AVXI8 UnsignedMinimum(const AVXI8& A, const AVXI8& B) { return { _mm256_min_epu32(A.Raw, B.Raw) }; }
+    inline AVXI8 Maximum(const AVXI8& A, const AVXI8& B) { return { _mm256_max_epi32(A.Raw, B.Raw) }; }
+    inline AVXI8 UnsignedMaximum(const AVXI8& A, const AVXI8& B) { return { _mm256_max_epu32(A.Raw, B.Raw) }; }
+    inline AVXI8 AbsoluteValue(const AVXI8& Source) { return { _mm256_abs_epi32(Source.Raw) }; }
     //~~~~~~~ 16x16bit
-    inline void Minimum(const AVXI16& A, const AVXI16& B, AVXI16& Destination) { Destination = { _mm256_min_epi16(A.Raw, B.Raw) }; }
-    inline void UnsignedMinimum(const AVXI16& A, const AVXI16& B, AVXI16& Destination) { Destination = { _mm256_min_epu16(A.Raw, B.Raw) }; }
-    inline void Maximum(const AVXI16& A, const AVXI16& B, AVXI16& Destination) { Destination = { _mm256_max_epi16(A.Raw, B.Raw) }; }
-    inline void UnsignedMaximum(const AVXI16& A, const AVXI16& B, AVXI16& Destination) { Destination = { _mm256_max_epu16(A.Raw, B.Raw) }; }
-    inline void AbsoluteValue(const AVXI16& Source, AVXI16& Destination) { Destination = { _mm256_abs_epi16(Source.Raw) }; }
+    inline AVXI16 Minimum(const AVXI16& A, const AVXI16& B) { return { _mm256_min_epi16(A.Raw, B.Raw) }; }
+    inline AVXI16 UnsignedMinimum(const AVXI16& A, const AVXI16& B) { return { _mm256_min_epu16(A.Raw, B.Raw) }; }
+    inline AVXI16 Maximum(const AVXI16& A, const AVXI16& B) { return { _mm256_max_epi16(A.Raw, B.Raw) }; }
+    inline AVXI16 UnsignedMaximum(const AVXI16& A, const AVXI16& B) { return { _mm256_max_epu16(A.Raw, B.Raw) }; }
+    inline AVXI16 AbsoluteValue(const AVXI16& Source) { return { _mm256_abs_epi16(Source.Raw) }; }
     //~~~~~~~ 32x8bit
-    inline void Minimum(const AVXI32& A, const AVXI32& B, AVXI32& Destination) { Destination = { _mm256_min_epi8(A.Raw, B.Raw) }; }
-    inline void UnsignedMinimum(const AVXI32& A, const AVXI32& B, AVXI32& Destination) { Destination = { _mm256_min_epu8(A.Raw, B.Raw) }; }
-    inline void Maximum(const AVXI32& A, const AVXI32& B, AVXI32& Destination) { Destination = { _mm256_max_epi8(A.Raw, B.Raw) }; }
-    inline void UnsignedMaximum(const AVXI32& A, const AVXI32& B, AVXI32& Destination) { Destination = { _mm256_max_epu8(A.Raw, B.Raw) }; }
-    inline void AbsoluteValue(const AVXI32& Source, AVXI32& Destination) { Destination = { _mm256_abs_epi8(Source.Raw) }; }
+    inline AVXI32 Minimum(const AVXI32& A, const AVXI32& B) { return { _mm256_min_epi8(A.Raw, B.Raw) }; }
+    inline AVXI32 UnsignedMinimum(const AVXI32& A, const AVXI32& B) { return { _mm256_min_epu8(A.Raw, B.Raw) }; }
+    inline AVXI32 Maximum(const AVXI32& A, const AVXI32& B) { return { _mm256_max_epi8(A.Raw, B.Raw) }; }
+    inline AVXI32 UnsignedMaximum(const AVXI32& A, const AVXI32& B) { return { _mm256_max_epu8(A.Raw, B.Raw) }; }
+    inline AVXI32 AbsoluteValue(const AVXI32& Source) { return { _mm256_abs_epi8(Source.Raw) }; }
 
     //~12-bit approximations
-    inline void ReciprocalFast(const AVXF3& Source, AVXF3& Destination) { Destination = { _mm_rcp_ps(Source.Raw) }; }
-    inline void ReciprocalFast(const AVXF4& Source, AVXF4& Destination) { Destination = { _mm_rcp_ps(Source.Raw) }; }
-    inline void ReciprocalFast(const AVXF8& Source, AVXF8& Destination) { Destination = { _mm256_rcp_ps(Source.Raw) }; }
-    inline void ReciprocalSquareRootFast(const AVXF3& Source, AVXF3& Destination) { Destination = { _mm_rsqrt_ps(Source.Raw) }; }
-    inline void ReciprocalSquareRootFast(const AVXF4& Source, AVXF4& Destination) { Destination = { _mm_rsqrt_ps(Source.Raw) }; }
-    inline void ReciprocalSquareRootFast(const AVXF8& Source, AVXF8& Destination) { Destination = { _mm256_rsqrt_ps(Source.Raw) }; }
+    inline AVXF3 ReciprocalFast(const AVXF3& Source) { return { _mm_rcp_ps(Source.Raw) }; }
+    inline AVXF4 ReciprocalFast(const AVXF4& Source) { return { _mm_rcp_ps(Source.Raw) }; }
+    inline AVXF8 ReciprocalFast(const AVXF8& Source) { return { _mm256_rcp_ps(Source.Raw) }; }
+    inline AVXF3 ReciprocalSquareRootFast(const AVXF3& Source) { return { _mm_rsqrt_ps(Source.Raw) }; }
+    inline AVXF4 ReciprocalSquareRootFast(const AVXF4& Source) { return { _mm_rsqrt_ps(Source.Raw) }; }
+    inline AVXF8 ReciprocalSquareRootFast(const AVXF8& Source) { return { _mm256_rsqrt_ps(Source.Raw) }; }
 
     //Fused multiply-add
-    inline void MultiplyAdd(const AVXF3& A, const AVXF3& B, const AVXF3& C, AVXF3& Destination) {
-        Destination = { _mm_fmadd_ps(A.Raw, B.Raw, C.Raw) };
+    inline AVXF3 MultiplyAdd(const AVXF3& A, const AVXF3& B, const AVXF3& C) {
+        return { _mm_fmadd_ps(A.Raw, B.Raw, C.Raw) };
     }
-    inline void MultiplySubtract(const AVXF3& A, const AVXF3& B, const AVXF3& C, AVXF3& Destination) {
-        Destination = { _mm_fmsub_ps(A.Raw, B.Raw, C.Raw) };
+    inline AVXF3 MultiplySubtract(const AVXF3& A, const AVXF3& B, const AVXF3& C) {
+        return { _mm_fmsub_ps(A.Raw, B.Raw, C.Raw) };
     }
-    inline void MultiplyAdd(const AVXF4& A, const AVXF4& B, const AVXF4& C, AVXF4& Destination) {
-        Destination = { _mm_fmadd_ps(A.Raw, B.Raw, C.Raw) };
+    inline AVXF4 MultiplyAdd(const AVXF4& A, const AVXF4& B, const AVXF4& C) {
+        return { _mm_fmadd_ps(A.Raw, B.Raw, C.Raw) };
     }
-    inline void MultiplySubtract(const AVXF4& A, const AVXF4& B, const AVXF4& C, AVXF4& Destination) {
-        Destination = { _mm_fmsub_ps(A.Raw, B.Raw, C.Raw) };
+    inline AVXF4 MultiplySubtract(const AVXF4& A, const AVXF4& B, const AVXF4& C) {
+        return { _mm_fmsub_ps(A.Raw, B.Raw, C.Raw) };
     }
-    inline void MultiplyAdd(const AVXF8& A, const AVXF8& B, const AVXF8& C, AVXF8& Destination) {
-        Destination = { _mm256_fmadd_ps(A.Raw, B.Raw, C.Raw) };
+    inline AVXF8 MultiplyAdd(const AVXF8& A, const AVXF8& B, const AVXF8& C) {
+        return { _mm256_fmadd_ps(A.Raw, B.Raw, C.Raw) };
     }
-    inline void MultiplySubtract(const AVXF8& A, const AVXF8& B, const AVXF8& C, AVXF8& Destination) {
-        Destination = { _mm256_fmsub_ps(A.Raw, B.Raw, C.Raw) };
+    inline AVXF8 MultiplySubtract(const AVXF8& A, const AVXF8& B, const AVXF8& C) {
+        return { _mm256_fmsub_ps(A.Raw, B.Raw, C.Raw) };
     }
-    inline void MultiplyAdd(const AVXD4& A, const AVXD4& B, const AVXD4& C, AVXD4& Destination) {
-        Destination = { _mm256_fmadd_pd(A.Raw, B.Raw, C.Raw) };
+    inline AVXD4 MultiplyAdd(const AVXD4& A, const AVXD4& B, const AVXD4& C) {
+        return { _mm256_fmadd_pd(A.Raw, B.Raw, C.Raw) };
     }
-    inline void MultiplySubtract(const AVXD4& A, const AVXD4& B, const AVXD4& C, AVXD4& Destination) {
-        Destination = { _mm256_fmsub_pd(A.Raw, B.Raw, C.Raw) };
+    inline AVXD4 MultiplySubtract(const AVXD4& A, const AVXD4& B, const AVXD4& C) {
+        return { _mm256_fmsub_pd(A.Raw, B.Raw, C.Raw) };
     }
 
     //Reductions
@@ -1935,98 +1945,94 @@ namespace VFX {
     // vector. The result is broadcast to every lane rather than returned
     // as a scalar, so it feeds straight back into register arithmetic
     // with no trip through a scalar register - which is what makes
-    // Normalize below a pure register operation. 
-    // 
-    // Beware that DualDot will interleave the results. Every even 
+    // Normalize below a pure register operation.
+    //
+    // Beware that DualDot will interleave the results. Every even
     // index member is the result of A0~B0, every odd is A1~B1.
     //=====================================================================
     #pragma region Register_Geometry
-    inline void DotProduct(const AVXF3& A, const AVXF3& B, AVXF3& Destination) {
-        Destination = { _mm_dp_ps(A.Raw, B.Raw, 0x7F) };
+    inline AVXF3 DotProduct(const AVXF3& A, const AVXF3& B) {
+        return { _mm_dp_ps(A.Raw, B.Raw, 0x7F) };
     }
-    inline void DotProduct(const AVXF4& A, const AVXF4& B, AVXF4& Destination) {
-        Destination = { _mm_dp_ps(A.Raw, B.Raw, 0xFF) };
+    inline AVXF4 DotProduct(const AVXF4& A, const AVXF4& B) {
+        return { _mm_dp_ps(A.Raw, B.Raw, 0xFF) };
     }
-    inline void DotProduct(const AVXF8& A, const AVXF8& B, AVXF8& Destination) {
+    inline AVXF8 DotProduct(const AVXF8& A, const AVXF8& B) {
         __m256 Temp = _mm256_mul_ps(A.Raw, B.Raw);
         Temp = _mm256_hadd_ps(Temp, Temp); //adjacent pairs
         Temp = _mm256_hadd_ps(Temp, Temp); //each half now holds its own 4-sum
-        Destination = { _mm256_add_ps(Temp, _mm256_permute2f128_ps(Temp, Temp, 0x01)) };
+        return { _mm256_add_ps(Temp, _mm256_permute2f128_ps(Temp, Temp, 0x01)) };
     }
-    inline void DotProduct(const AVXD4& A, const AVXD4& B, AVXD4& Destination) {
+    inline AVXD4 DotProduct(const AVXD4& A, const AVXD4& B) {
         __m256d Temp = _mm256_mul_pd(A.Raw, B.Raw);
         Temp = _mm256_hadd_pd(Temp, Temp);
-        Destination = { _mm256_add_pd(Temp, _mm256_permute2f128_pd(Temp, Temp, 0x01)) };
+        return { _mm256_add_pd(Temp, _mm256_permute2f128_pd(Temp, Temp, 0x01)) };
     }
 
-    inline void DualDot(const AVXF8& A0, const AVXF8& B0, const AVXF8& A1, const AVXF8& B1, AVXF8& Destination) {
+    inline AVXF8 DualDot(const AVXF8& A0, const AVXF8& B0, const AVXF8& A1, const AVXF8& B1) {
         __m256 Temp = _mm256_hadd_ps(_mm256_mul_ps(A0.Raw, B0.Raw), _mm256_mul_ps(A1.Raw, B1.Raw));
         Temp = _mm256_hadd_ps(Temp, Temp);
-        Destination = { _mm256_add_ps(Temp, _mm256_permute2f128_ps(Temp, Temp, 0x01)) };
+        return { _mm256_add_ps(Temp, _mm256_permute2f128_ps(Temp, Temp, 0x01)) };
     }
-    inline void DualDot(const AVXD4& A0, const AVXD4& B0, const AVXD4& A1, const AVXD4& B1, AVXD4& Destination) {
+    inline AVXD4 DualDot(const AVXD4& A0, const AVXD4& B0, const AVXD4& A1, const AVXD4& B1) {
         const __m256d Temp = _mm256_hadd_pd(_mm256_mul_pd(A0.Raw, B0.Raw), _mm256_mul_pd(A1.Raw, B1.Raw));
-        Destination = { _mm256_add_pd(Temp, _mm256_permute2f128_pd(Temp, Temp, 0x01)) };
+        return { _mm256_add_pd(Temp, _mm256_permute2f128_pd(Temp, Temp, 0x01)) };
     }
 
-    inline void CrossProduct(const AVXF3& A, const AVXF3& B, AVXF3& Destination) {
+    inline AVXF3 CrossProduct(const AVXF3& A, const AVXF3& B) {
         const __m128 Shuffled = _mm_sub_ps(
             _mm_mul_ps(A.Raw, _mm_shuffle_ps(B.Raw, B.Raw, _MM_SHUFFLE(3, 0, 2, 1))),
             _mm_mul_ps(B.Raw, _mm_shuffle_ps(A.Raw, A.Raw, _MM_SHUFFLE(3, 0, 2, 1))));
-        Destination = { _mm_shuffle_ps(Shuffled, Shuffled, _MM_SHUFFLE(3, 0, 2, 1)) };
+        return { _mm_shuffle_ps(Shuffled, Shuffled, _MM_SHUFFLE(3, 0, 2, 1)) };
     }
 
-    inline void LengthSquared(const AVXF3& Source, AVXF3& Destination) { DotProduct(Source, Source, Destination); }
-    inline void LengthSquared(const AVXF4& Source, AVXF4& Destination) { DotProduct(Source, Source, Destination); }
-    inline void LengthSquared(const AVXF8& Source, AVXF8& Destination) { DotProduct(Source, Source, Destination); }
-    inline void LengthSquared(const AVXD4& Source, AVXD4& Destination) { DotProduct(Source, Source, Destination); }
+    inline AVXF3 LengthSquared(const AVXF3& Source) { return DotProduct(Source, Source); }
+    inline AVXF4 LengthSquared(const AVXF4& Source) { return DotProduct(Source, Source); }
+    inline AVXF8 LengthSquared(const AVXF8& Source) { return DotProduct(Source, Source); }
+    inline AVXD4 LengthSquared(const AVXD4& Source) { return DotProduct(Source, Source); }
 
-    inline void Length(const AVXF3& Source, AVXF3& Destination) {
-        DotProduct(Source, Source, Destination);
-        SquareRoot(Destination, Destination);
+    inline AVXF3 Length(const AVXF3& Source) {
+        const AVXF3 Squared = DotProduct(Source, Source);
+        return SquareRoot(Squared);
     }
-    inline void Length(const AVXF4& Source, AVXF4& Destination) {
-        DotProduct(Source, Source, Destination);
-        SquareRoot(Destination, Destination);
+    inline AVXF4 Length(const AVXF4& Source) {
+        const AVXF4 Squared = DotProduct(Source, Source);
+        return SquareRoot(Squared);
     }
-    inline void Length(const AVXF8& Source, AVXF8& Destination) {
-        DotProduct(Source, Source, Destination);
-        SquareRoot(Destination, Destination);
+    inline AVXF8 Length(const AVXF8& Source) {
+        const AVXF8 Squared = DotProduct(Source, Source);
+        return SquareRoot(Squared);
     }
-    inline void Length(const AVXD4& Source, AVXD4& Destination) {
-        DotProduct(Source, Source, Destination);
-        SquareRoot(Destination, Destination);
-    }
-
-    inline void Normalize(const AVXF3& Source, AVXF3& Destination) {
-        AVXF3 Temp;
-        Length(Source, Temp);
-        Destination = Source / Temp;
-    }
-    inline void Normalize(const AVXF4& Source, AVXF4& Destination) {
-        AVXF4 Temp;
-        Length(Source, Temp);
-        Destination = Source / Temp;
-    }
-    inline void Normalize(const AVXF8& Source, AVXF8& Destination) {
-        AVXF8 Temp;
-        Length(Source, Temp);
-        Destination = Source / Temp;
-    }
-    inline void Normalize(const AVXD4& Source, AVXD4& Destination) {
-        AVXD4 Temp;
-        Length(Source, Temp);
-        Destination = Source / Temp;
+    inline AVXD4 Length(const AVXD4& Source) {
+        const AVXD4 Squared = DotProduct(Source, Source);
+        return SquareRoot(Squared);
     }
 
-    inline void DistanceSquared(const AVXF3& A, const AVXF3& B, AVXF3& Destination) { LengthSquared(A - B, Destination); }
-    inline void DistanceSquared(const AVXF4& A, const AVXF4& B, AVXF4& Destination) { LengthSquared(A - B, Destination); }
-    inline void DistanceSquared(const AVXF8& A, const AVXF8& B, AVXF8& Destination) { LengthSquared(A - B, Destination); }
-    inline void DistanceSquared(const AVXD4& A, const AVXD4& B, AVXD4& Destination) { LengthSquared(A - B, Destination); }
+    inline AVXF3 Normalize(const AVXF3& Source) {
+        const AVXF3 Magnitude = Length(Source);
+        return Source / Magnitude;
+    }
+    inline AVXF4 Normalize(const AVXF4& Source) {
+        const AVXF4 Magnitude = Length(Source);
+        return Source / Magnitude;
+    }
+    inline AVXF8 Normalize(const AVXF8& Source) {
+        const AVXF8 Magnitude = Length(Source);
+        return Source / Magnitude;
+    }
+    inline AVXD4 Normalize(const AVXD4& Source) {
+        const AVXD4 Magnitude = Length(Source);
+        return Source / Magnitude;
+    }
 
-    inline void Distance(const AVXF3& A, const AVXF3& B, AVXF3& Destination) { Length(A - B, Destination); }
-    inline void Distance(const AVXF4& A, const AVXF4& B, AVXF4& Destination) { Length(A - B, Destination); }
-    inline void Distance(const AVXF8& A, const AVXF8& B, AVXF8& Destination) { Length(A - B, Destination); }
-    inline void Distance(const AVXD4& A, const AVXD4& B, AVXD4& Destination) { Length(A - B, Destination); }
+    inline AVXF3 DistanceSquared(const AVXF3& A, const AVXF3& B) { return LengthSquared(A - B); }
+    inline AVXF4 DistanceSquared(const AVXF4& A, const AVXF4& B) { return LengthSquared(A - B); }
+    inline AVXF8 DistanceSquared(const AVXF8& A, const AVXF8& B) { return LengthSquared(A - B); }
+    inline AVXD4 DistanceSquared(const AVXD4& A, const AVXD4& B) { return LengthSquared(A - B); }
+
+    inline AVXF3 Distance(const AVXF3& A, const AVXF3& B) { return Length(A - B); }
+    inline AVXF4 Distance(const AVXF4& A, const AVXF4& B) { return Length(A - B); }
+    inline AVXF8 Distance(const AVXF8& A, const AVXF8& B) { return Length(A - B); }
+    inline AVXD4 Distance(const AVXD4& A, const AVXD4& B) { return Length(A - B); }
     #pragma endregion
 }
