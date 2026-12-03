@@ -1656,26 +1656,30 @@ namespace VFX {
         return { _mm256_load_si256(reinterpret_cast<const __m256i*>(&Source)) };
     }
 
+    //Two AVXF4 -> one AVXF8
+    inline AVXF8 Combine(const AVXF4& Lower, const AVXF4& Upper) {
+        return { _mm256_insertf128_ps(_mm256_castps128_ps256(Lower.Raw), Upper.Raw, 1) };
+    }
+
     //Builds an AVXF8 from two float4's
     inline AVXF8 LoadAVX(const float4& A, const float4& B) {
-        alignas(32) float Data[8] = {
-            A.x, A.y, A.z, A.w,
-            B.x, B.y, B.z, B.w
-        };
-        return { _mm256_load_ps(Data) };
+        return Combine(LoadAVX(A), LoadAVX(B));
     }
-    //Builds an AVXF8 from four float2's
+    //Builds an AVXF8 from four float2's. Each float2 is one 64-bit load;
+    //float2 has no alignment requirement, and these loads need none.
     inline AVXF8 LoadAVX(const float2& A, const float2& B, const float2& C, const float2& D) {
-        alignas(32) float Data[8] = {
-            A.x, A.y, B.x, B.y,
-            C.x, C.y, D.x, D.y
-        };
-        return { _mm256_load_ps(Data) };
+        __m128 Lower = _mm_loadl_pi(_mm_setzero_ps(), reinterpret_cast<const __m64*>(&A.x));
+        Lower = _mm_loadh_pi(Lower, reinterpret_cast<const __m64*>(&B.x));
+        __m128 Upper = _mm_loadl_pi(_mm_setzero_ps(), reinterpret_cast<const __m64*>(&C.x));
+        Upper = _mm_loadh_pi(Upper, reinterpret_cast<const __m64*>(&D.x));
+        return Combine(AVXF4{ Lower }, AVXF4{ Upper });
     }
-    //Builds an AVXD4 from two double2's
+    //Builds an AVXD4 from two double2's. double2 is not 16-aligned, so the
+    //loads are unaligned.
     inline AVXD4 LoadAVX(const double2& A, const double2& B) {
-        alignas(32) double Data[4] = { A.x, A.y, B.x, B.y };
-        return { _mm256_load_pd(Data) };
+        const __m128d Lower = _mm_loadu_pd(&A.x);
+        const __m128d Upper = _mm_loadu_pd(&B.x);
+        return { _mm256_insertf128_pd(_mm256_castpd128_pd256(Lower), Upper, 1) };
     }
 
     //Store a float3
@@ -1727,10 +1731,6 @@ namespace VFX {
         return Result;
     }
 
-    //Two AVXF4 -> one AVXF8
-    inline AVXF8 Combine(const AVXF4& Lower, const AVXF4& Upper) {
-        return { _mm256_insertf128_ps(_mm256_castps128_ps256(Lower.Raw), Upper.Raw, 1) };
-    }
     //One AVXF8 -> two AVXF4
     inline void Split(const AVXF8& Source, AVXF4& Lower, AVXF4& Upper) {
         Lower = { _mm256_castps256_ps128(Source.Raw) };
@@ -1877,7 +1877,10 @@ namespace VFX {
         const AVXF3 Bounded = Maximum(Source, Min);
         return Minimum(Bounded, Max);
     }
-    inline AVXF3 Lerp(const AVXF3& A, const AVXF3& B, const float Amount) { return A + ((B - A) * Amount); }
+    inline AVXF3 Lerp(const AVXF3& A, const AVXF3& B, const float Amount) {
+        const AVXF3 Difference = B - A;
+        return { _mm_fmadd_ps(Difference.Raw, _mm_set1_ps(Amount), A.Raw) };
+    }
 
     //Float4
     inline AVXF4 SquareRoot(const AVXF4& Source) { return { _mm_sqrt_ps(Source.Raw) }; }
@@ -1897,7 +1900,10 @@ namespace VFX {
         const AVXF4 Bounded = Maximum(Source, Min);
         return Minimum(Bounded, Max);
     }
-    inline AVXF4 Lerp(const AVXF4& A, const AVXF4& B, const float Amount) { return A + ((B - A) * Amount); }
+    inline AVXF4 Lerp(const AVXF4& A, const AVXF4& B, const float Amount) {
+        const AVXF4 Difference = B - A;
+        return { _mm_fmadd_ps(Difference.Raw, _mm_set1_ps(Amount), A.Raw) };
+    }
 
     //Float-256
     inline AVXF8 SquareRoot(const AVXF8& Source) { return { _mm256_sqrt_ps(Source.Raw) }; }
@@ -1917,7 +1923,10 @@ namespace VFX {
         const AVXF8 Bounded = Maximum(Source, Min);
         return Minimum(Bounded, Max);
     }
-    inline AVXF8 Lerp(const AVXF8& A, const AVXF8& B, const float Amount) { return A + ((B - A) * Amount); }
+    inline AVXF8 Lerp(const AVXF8& A, const AVXF8& B, const float Amount) {
+        const AVXF8 Difference = B - A;
+        return { _mm256_fmadd_ps(Difference.Raw, _mm256_set1_ps(Amount), A.Raw) };
+    }
 
     //Double
     inline AVXD4 SquareRoot(const AVXD4& Source) { return { _mm256_sqrt_pd(Source.Raw) }; }
@@ -1937,7 +1946,10 @@ namespace VFX {
         const AVXD4 Bounded = Maximum(Source, Min);
         return Minimum(Bounded, Max);
     }
-    inline AVXD4 Lerp(const AVXD4& A, const AVXD4& B, const double Amount) { return A + ((B - A) * Amount); }
+    inline AVXD4 Lerp(const AVXD4& A, const AVXD4& B, const double Amount) {
+        const AVXD4 Difference = B - A;
+        return { _mm256_fmadd_pd(Difference.Raw, _mm256_set1_pd(Amount), A.Raw) };
+    }
 
     //~~~~~~~ 4x64bit
     //64bit min / max / abs need AVX-512F + VL
@@ -2070,10 +2082,11 @@ namespace VFX {
     }
 
     inline AVXF3 CrossProduct(const AVXF3& A, const AVXF3& B) {
-        const __m128 Shuffled = _mm_sub_ps(
-            _mm_mul_ps(A.Raw, _mm_shuffle_ps(B.Raw, B.Raw, _MM_SHUFFLE(3, 0, 2, 1))),
-            _mm_mul_ps(B.Raw, _mm_shuffle_ps(A.Raw, A.Raw, _MM_SHUFFLE(3, 0, 2, 1))));
-        return { _mm_shuffle_ps(Shuffled, Shuffled, _MM_SHUFFLE(3, 0, 2, 1)) };
+        const __m128 ShuffledA = _mm_shuffle_ps(A.Raw, A.Raw, _MM_SHUFFLE(3, 0, 2, 1));
+        const __m128 ShuffledB = _mm_shuffle_ps(B.Raw, B.Raw, _MM_SHUFFLE(3, 0, 2, 1));
+        const __m128 Right = _mm_mul_ps(B.Raw, ShuffledA);
+        const __m128 Difference = _mm_fmsub_ps(A.Raw, ShuffledB, Right);
+        return { _mm_shuffle_ps(Difference, Difference, _MM_SHUFFLE(3, 0, 2, 1)) };
     }
 
     inline AVXF3 LengthSquared(const AVXF3& Source) { return DotProduct(Source, Source); }
