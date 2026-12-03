@@ -1,5 +1,5 @@
 //VectorForge advanced vector math library
-//Build 0.4.0 
+//Build 0.4.1 nightly
 //Copyright (c) 2026 StellarWorks/Xada Engine
 //
 //SPDX-License-Identifier: GPL-3.0-only
