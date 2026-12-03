@@ -1,5 +1,5 @@
 //VectorForge advanced vector math library
-//Build 0.3.4 nightly
+//Build 0.4.0 
 //Copyright (c) 2026 StellarWorks/Xada Engine
 //
 //SPDX-License-Identifier: GPL-3.0-only
@@ -1209,27 +1209,27 @@ namespace VFX {
     #pragma endregion
 
     //=====================================================================
-        // REGISTER VECTORS
-        //
-        // Each wraps one 128/256-bit register in a struct rather than aliasing the
-        // intrinsic type directly. A bare __m128/256 cannot portably carry
-        // operators: MSVC declares it as a union, so overloads are legal,
-        // while GCC and Clang declare it as a builtin vector type where
-        // "First + Second" already means something and an overload is
-        // ill-formed. Wrapping makes the operators legal everywhere and lets
-        // the deleted comparisons actually apply.
-        //
-        // Same bytes, same register. Reach through .Raw for any intrinsic
-        // this header does not wrap.
-        //
-        // The integer types are split by lane count to match the storage
-        // structs: AVXI4 <-> int4, AVXI8 <-> int8, and so on. A 256-bit
-        // integer register carries no lane width of its own, so the width has
-        // to live in the type: _mm256_add_epi32 and _mm256_add_epi16 read the
-        // same 32 bytes and give different answers. Putting it in the type is
-        // also what makes Store() unambiguous, since a return type cannot be
-        // overloaded on.
-        //=====================================================================
+    // REGISTER VECTORS
+    //
+    // Each wraps one 128/256-bit register in a struct rather than aliasing the
+    // intrinsic type directly. A bare __m128/256 cannot portably carry
+    // operators: MSVC declares it as a union, so overloads are legal,
+    // while GCC and Clang declare it as a builtin vector type where
+    // "First + Second" already means something and an overload is
+    // ill-formed. Wrapping makes the operators legal everywhere and lets
+    // the deleted comparisons actually apply.
+    //
+    // Same bytes, same register. Reach through .Raw for any intrinsic
+    // this header does not wrap.
+    //
+    // The integer types are split by lane count to match the storage
+    // structs: AVXI4 <-> int4, AVXI8 <-> int8, and so on. A 256-bit
+    // integer register carries no lane width of its own, so the width has
+    // to live in the type: _mm256_add_epi32 and _mm256_add_epi16 read the
+    // same 32 bytes and give different answers. Putting it in the type is
+    // also what makes Store() unambiguous, since a return type cannot be
+    // overloaded on.
+    //=====================================================================
     #pragma region Register_Vectors
     //AVXF3 type, 3 floats
     struct alignas(16) AVXF3 {
