@@ -1239,6 +1239,12 @@ namespace VFX {
         AVXF3(__m128 Source) : Raw(Source) {}
         explicit operator __m128() const { return Raw; }
 
+        //Lane reads. Lane 0 is already a scalar float; the others cost one shuffle.
+        //No w(): it is unspecified for this type.
+        float x() const { return _mm_cvtss_f32(Raw); }
+        float y() const { return _mm_cvtss_f32(_mm_shuffle_ps(Raw, Raw, _MM_SHUFFLE(1, 1, 1, 1))); }
+        float z() const { return _mm_cvtss_f32(_mm_shuffle_ps(Raw, Raw, _MM_SHUFFLE(2, 2, 2, 2))); }
+
         //Single vector
         AVXF3 operator-() const { return { _mm_xor_ps(Raw, _mm_set1_ps(-0.0f)) }; }
 
@@ -1275,6 +1281,12 @@ namespace VFX {
         AVXF4(__m128 Source) : Raw(Source) {}
         explicit operator __m128() const { return Raw; }
 
+        //Lane reads. Lane 0 is already a scalar float; the others cost one shuffle.
+        float x() const { return _mm_cvtss_f32(Raw); }
+        float y() const { return _mm_cvtss_f32(_mm_shuffle_ps(Raw, Raw, _MM_SHUFFLE(1, 1, 1, 1))); }
+        float z() const { return _mm_cvtss_f32(_mm_shuffle_ps(Raw, Raw, _MM_SHUFFLE(2, 2, 2, 2))); }
+        float w() const { return _mm_cvtss_f32(_mm_shuffle_ps(Raw, Raw, _MM_SHUFFLE(3, 3, 3, 3))); }
+
         //Single vector
         AVXF4 operator-() const { return { _mm_xor_ps(Raw, _mm_set1_ps(-0.0f)) }; }
 
@@ -1308,6 +1320,22 @@ namespace VFX {
     struct alignas(32) AVXF8 {
         __m256 Raw;
 
+        //Lane read, Index 0-7 checked at compile time. Lanes 4-7 first take the
+        //upper 128-bit half, then every lane but the first in its half is shuffled down.
+        template <int Index>
+        float Lane() const {
+            static_assert((Index >= 0) && (Index < 8), "AVXF8 has lanes 0-7");
+            __m128 Half;
+            if constexpr (Index < 4) {
+                Half = _mm256_castps256_ps128(Raw);
+            }
+            else {
+                Half = _mm256_extractf128_ps(Raw, 1);
+            }
+            constexpr int Slot = (Index % 4);
+            return _mm_cvtss_f32(_mm_shuffle_ps(Half, Half, _MM_SHUFFLE(Slot, Slot, Slot, Slot)));
+        }
+
         //Vector-vector
         AVXF8 operator+(const AVXF8& Second) const { return { _mm256_add_ps(Raw, Second.Raw) }; }
         AVXF8& operator+=(const AVXF8& Second) { Raw = _mm256_add_ps(Raw, Second.Raw); return *this; }
@@ -1337,6 +1365,18 @@ namespace VFX {
     //AVXD4 type, 4 doubles
     struct alignas(32) AVXD4 {
         __m256d Raw;
+
+        //Lane reads. x and z are the low double of each 128-bit half, y and w the high one.
+        double x() const { return _mm_cvtsd_f64(_mm256_castpd256_pd128(Raw)); }
+        double y() const {
+            const __m128d Lower = _mm256_castpd256_pd128(Raw);
+            return _mm_cvtsd_f64(_mm_unpackhi_pd(Lower, Lower));
+        }
+        double z() const { return _mm_cvtsd_f64(_mm256_extractf128_pd(Raw, 1)); }
+        double w() const {
+            const __m128d Upper = _mm256_extractf128_pd(Raw, 1);
+            return _mm_cvtsd_f64(_mm_unpackhi_pd(Upper, Upper));
+        }
 
         //Vector-vector
         AVXD4 operator+(const AVXD4& Second) const { return { _mm256_add_pd(Raw, Second.Raw) }; }
@@ -1368,6 +1408,12 @@ namespace VFX {
     //AVXI4 type, 4 int64s
     struct alignas(32) AVXI4 {
         __m256i Raw;
+
+        //Lane reads. x and z are the low 64 bits of each 128-bit half, y and w the high 64.
+        int64_t x() const { return _mm_cvtsi128_si64(_mm256_castsi256_si128(Raw)); }
+        int64_t y() const { return _mm_extract_epi64(_mm256_castsi256_si128(Raw), 1); }
+        int64_t z() const { return _mm_cvtsi128_si64(_mm256_extracti128_si256(Raw, 1)); }
+        int64_t w() const { return _mm_extract_epi64(_mm256_extracti128_si256(Raw, 1), 1); }
 
         //Vector-vector
         AVXI4 operator+(const AVXI4& Second) const { return { _mm256_add_epi64(Raw, Second.Raw) }; }
@@ -1410,6 +1456,20 @@ namespace VFX {
     struct alignas(32) AVXI8 {
         __m256i Raw;
 
+        //Lane read, Index 0-7 checked at compile time.
+        template <int Index>
+        int32_t Lane() const {
+            static_assert((Index >= 0) && (Index < 8), "AVXI8 has lanes 0-7");
+            __m128i Half;
+            if constexpr (Index < 4) {
+                Half = _mm256_castsi256_si128(Raw);
+            }
+            else {
+                Half = _mm256_extracti128_si256(Raw, 1);
+            }
+            return _mm_extract_epi32(Half, (Index % 4));
+        }
+
         //Vector-vector
         AVXI8 operator+(const AVXI8& Second) const { return { _mm256_add_epi32(Raw, Second.Raw) }; }
         AVXI8 operator-(const AVXI8& Second) const { return { _mm256_sub_epi32(Raw, Second.Raw) }; }
@@ -1451,6 +1511,21 @@ namespace VFX {
     struct alignas(32) AVXI16 {
         __m256i Raw;
 
+        //Lane read, Index 0-15 checked at compile time. The extract zero-fills the
+        //upper 16 bits, so the cast back to int16_t restores the sign.
+        template <int Index>
+        int16_t Lane() const {
+            static_assert((Index >= 0) && (Index < 16), "AVXI16 has lanes 0-15");
+            __m128i Half;
+            if constexpr (Index < 8) {
+                Half = _mm256_castsi256_si128(Raw);
+            }
+            else {
+                Half = _mm256_extracti128_si256(Raw, 1);
+            }
+            return static_cast<int16_t>(_mm_extract_epi16(Half, (Index % 8)));
+        }
+
         //Vector-vector
         AVXI16 operator+(const AVXI16& Second) const { return { _mm256_add_epi16(Raw, Second.Raw) }; }
         AVXI16 operator-(const AVXI16& Second) const { return { _mm256_sub_epi16(Raw, Second.Raw) }; }
@@ -1486,6 +1561,21 @@ namespace VFX {
     //AVXI32 type, 32 int8s
     struct alignas(32) AVXI32 {
         __m256i Raw;
+
+        //Lane read, Index 0-31 checked at compile time. The extract zero-fills the
+        //upper 24 bits, so the cast back to int8_t restores the sign.
+        template <int Index>
+        int8_t Lane() const {
+            static_assert((Index >= 0) && (Index < 32), "AVXI32 has lanes 0-31");
+            __m128i Half;
+            if constexpr (Index < 16) {
+                Half = _mm256_castsi256_si128(Raw);
+            }
+            else {
+                Half = _mm256_extracti128_si256(Raw, 1);
+            }
+            return static_cast<int8_t>(_mm_extract_epi8(Half, (Index % 16)));
+        }
 
         //Vector-vector
         AVXI32 operator+(const AVXI32& Second) const { return { _mm256_add_epi8(Raw, Second.Raw) }; }
