@@ -1,5 +1,5 @@
 //VectorForge advanced vector math library
-//Build 0.4.2 nightly
+//Build 0.4.3 nightly
 //Copyright (c) 2026 StellarWorks/Xada Engine
 //
 //SPDX-License-Identifier: GPL-3.0-only
@@ -2054,23 +2054,6 @@ namespace VFX {
     // index member is the result of A0~B0, every odd is A1~B1.
     //=====================================================================
     #pragma region Register_Geometry
-    inline AVXF3 SnapDirection(const AVXF3& Direction, const bool Snap45) {
-        const AVXF3 TieBreak = LoadAVX(float3{ 1.0f, 1.00001f, 1.00002f });
-        AVXF3 Weighted = Direction * TieBreak;
-        AVXF3 Size = AbsoluteValue(Weighted);
-        float Largest = std::max(std::max(Size.x(), Size.y()), Size.z());
-        float Cut = Largest;
-        if (Snap45) {
-            float Middle = std::max(std::min(Size.x(), Size.y()), std::min(std::max(Size.x(), Size.y()), Size.z()));
-            float EdgeScore = (Largest + Middle) * 0.70710678f;
-            if (EdgeScore > Largest) {
-                Cut = Middle;
-            }
-        }
-        AVXF3 Kept = Clamp(Truncate(Weighted / Cut), LoadAVX(float3{ -1.0f, -1.0f, -1.0f }), LoadAVX(float3{ 1.0f, 1.0f, 1.0f }));
-        return Normalize(Kept);
-    }
-
     inline AVXF3 DotProduct(const AVXF3& A, const AVXF3& B) {
         return { _mm_dp_ps(A.Raw, B.Raw, 0x7F) };
     }
@@ -2144,6 +2127,23 @@ namespace VFX {
     inline AVXD4 Normalize(const AVXD4& Source) {
         const AVXD4 Magnitude = Length(Source);
         return Source / Magnitude;
+    }
+
+    inline AVXF3 SnapDirection(const AVXF3& Direction, const bool Snap45) {
+        const AVXF3 TieBreak = LoadAVX(float3{ 1.0f, 1.00001f, 1.00002f });
+        AVXF3 Weighted = Direction * TieBreak;
+        AVXF3 Size = AbsoluteValue(Weighted);
+        float Largest = std::max(std::max(Size.x(), Size.y()), Size.z());
+        float Cut = Largest;
+        if (Snap45) {
+            float Middle = std::max(std::min(Size.x(), Size.y()), std::min(std::max(Size.x(), Size.y()), Size.z()));
+            float EdgeScore = (Largest + Middle) * 0.70710678f;
+            if (EdgeScore > Largest) {
+                Cut = Middle;
+            }
+        }
+        AVXF3 Kept = Clamp(Truncate(Weighted / Cut), LoadAVX(float3{ -1.0f, -1.0f, -1.0f }), LoadAVX(float3{ 1.0f, 1.0f, 1.0f }));
+        return Normalize(Kept);
     }
 
     inline AVXF3 DistanceSquared(const AVXF3& A, const AVXF3& B) { return LengthSquared(A - B); }
