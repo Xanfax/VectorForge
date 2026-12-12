@@ -1,5 +1,5 @@
 //VectorForge advanced vector math library
-//Build 0.4.3 nightly
+//Build 0.4.4 nightly
 //Copyright (c) 2026 StellarWorks/Xada Engine
 //
 //SPDX-License-Identifier: GPL-3.0-only
@@ -2088,6 +2088,18 @@ namespace VFX {
         const __m128 Right = _mm_mul_ps(B.Raw, ShuffledA);
         const __m128 Difference = _mm_fmsub_ps(A.Raw, ShuffledB, Right);
         return { _mm_shuffle_ps(Difference, Difference, _MM_SHUFFLE(3, 0, 2, 1)) };
+    }
+    //Localizes a vector to a reference frame
+    inline AVXF3 Localize(const AVXF3& Vector, const AVXF3& Forward, const AVXF3& Up) {
+        const AVXF3 Side = CrossProduct(Up, Forward);
+        const AVXF3 AlongSide = _mm_dp_ps(Vector.Raw, Side.Raw, 0x71);
+        const AVXF3 AlongUp = _mm_dp_ps(Vector.Raw, Up.Raw, 0x72);
+        const AVXF3 AlongForward = _mm_dp_ps(Vector.Raw, Forward.Raw, 0x74);
+        return AlongSide + AlongUp + AlongForward;
+    }
+    //Localizes a point to a reference frame
+    inline AVXF3 Localize(const AVXF3& Point, const AVXF3& Origin, const AVXF3& Forward, const AVXF3& Up) {
+        return Localize(Point - Origin, Forward, Up);
     }
 
     inline AVXF3 LengthSquared(const AVXF3& Source) { return DotProduct(Source, Source); }
