@@ -1,5 +1,5 @@
 //VectorForge advanced vector math library
-//Build 0.4.4 nightly
+//Build 0.4.5 nightly
 //Copyright (c) 2026 StellarWorks/Xada Engine
 //
 //SPDX-License-Identifier: GPL-3.0-only
@@ -2101,7 +2101,24 @@ namespace VFX {
     inline AVXF3 Localize(const AVXF3& Point, const AVXF3& Origin, const AVXF3& Forward, const AVXF3& Up) {
         return Localize(Point - Origin, Forward, Up);
     }
+    //Globalizes a vector out of a reference frame; the inverse of Localize
+    inline AVXF3 Globalize(const AVXF3& Vector, const AVXF3& Forward, const AVXF3& Up) {
+        const AVXF3 Side = CrossProduct(Up, Forward);
 
+        //X, Y, and Z in every lane
+        const __m128 AlongSide = _mm_shuffle_ps(Vector.Raw, Vector.Raw, _MM_SHUFFLE(0, 0, 0, 0));
+        const __m128 AlongUp = _mm_shuffle_ps(Vector.Raw, Vector.Raw, _MM_SHUFFLE(1, 1, 1, 1));
+        const __m128 AlongForward = _mm_shuffle_ps(Vector.Raw, Vector.Raw, _MM_SHUFFLE(2, 2, 2, 2));
+
+        __m128 Result = _mm_mul_ps(Side.Raw, AlongSide); //Side * x
+        Result = _mm_fmadd_ps(Up.Raw, AlongUp, Result); //+ Up * y
+        Result = _mm_fmadd_ps(Forward.Raw, AlongForward, Result); //+ Forward * z
+        return { Result };
+    }
+    //Globalizes a point out of a reference frame; the inverse of Localize
+    inline AVXF3 Globalize(const AVXF3& Point, const AVXF3& Origin, const AVXF3& Forward, const AVXF3& Up) {
+        return Origin + Globalize(Point, Forward, Up);
+    }
     inline AVXF3 LengthSquared(const AVXF3& Source) { return DotProduct(Source, Source); }
     inline AVXF4 LengthSquared(const AVXF4& Source) { return DotProduct(Source, Source); }
     inline AVXF8 LengthSquared(const AVXF8& Source) { return DotProduct(Source, Source); }
